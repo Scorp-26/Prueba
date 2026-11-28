@@ -3,16 +3,17 @@ import statistics
 
 
 def ruta_sensor(sensor):
-    """Devuelve la ruta del archivo .txt de un sensor."""
+    """Devuelve la ruta del archivo .txt de un sensor (no crea nada en disco)."""
     nombre = sensor.variable.replace(" ", "_").replace(".", "").replace("/", "")
-    carpeta = f"data/{sensor.punto}"
-    os.makedirs(carpeta, exist_ok=True)
-    return f"{carpeta}/{nombre}.txt"
+    return f"data/{sensor.punto}/{nombre}.txt"
 
 
 def guardar_lectura(sensor, lectura):
     ruta = ruta_sensor(sensor)
     nuevo = not os.path.exists(ruta)
+    if nuevo:
+        # La carpeta solo se crea la primera vez que se escribe en este sensor
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, "a", encoding="utf-8") as f:
         if nuevo:
             f.write(f"SENSOR: {sensor.variable} | PUNTO: {sensor.punto} | UNIDAD: {sensor.unidad}\n")
@@ -32,9 +33,10 @@ def guardar_analisis(sensor):
     desviacion = statistics.pstdev(valores) if len(valores) > 1 else 0
     alertas = sum(1 for l in sensor.lecturas if sensor.evaluar(l) is not None)
 
-    if sensor.limite_max and max(valores) > sensor.limite_max:
+    # "is not None" para que un límite de 0 también cuente como límite válido
+    if sensor.limite_max is not None and max(valores) > sensor.limite_max:
         estado = "CRITICO"
-    elif sensor.limite_min and min(valores) < sensor.limite_min:
+    elif sensor.limite_min is not None and min(valores) < sensor.limite_min:
         estado = "CRITICO"
     else:
         estado = "NORMAL"
